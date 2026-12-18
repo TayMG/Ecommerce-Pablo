@@ -12,6 +12,10 @@ export function createPool(config: AppConfig): pg.Pool {
     max: config.pgPoolMax,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
+    // Limites no servidor (cancela queries presas) e no cliente (evita espera infinita).
+    statement_timeout: config.pgStatementTimeoutMs,
+    query_timeout: config.pgQueryTimeoutMs,
+    idle_in_transaction_session_timeout: 30_000,
     keepAlive: true,
     application_name: 'obraviva-api',
   });

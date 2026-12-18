@@ -41,12 +41,16 @@ function rowToSnapshot(row: ContentRow): ContentSnapshot {
 }
 
 const CONTENT_CHANNEL = 'obraviva_content_updated';
+/** Rede de segurança: revalida o cache contra o banco mesmo sem NOTIFY. */
+const CACHE_REVALIDATE_INTERVAL_MS = 15_000;
 
 /**
  * Fonte única de verdade do conteúdo do site.
  *
  * - Mantém um cache em memória por instância (leituras não batem no banco).
  * - Invalida o cache de todas as instâncias via PostgreSQL LISTEN/NOTIFY.
+ * - Revalida o cache ao reconectar o LISTEN e periodicamente (rede de
+ *   segurança caso um NOTIFY seja perdido ou a conexão caia).
  * - Publica mudanças para os clientes conectados via SSE.
  * - Usa concorrência otimista (revisão) para impedir sobrescritas silenciosas.
  */
@@ -55,6 +59,8 @@ export class ContentService {
   private readonly listeners = new Set<ContentListener>();
   private listenerClient: PoolClient | null = null;
   private listenerReconnectTimer: NodeJS.Timeout | null = null;
+  private revalidateTimer: NodeJS.Timeout | null = null;
+  private revalidateRunning = false;
   private closed = false;
   private readonly logger: LoggerLike;
 
@@ -67,6 +73,7 @@ export class ContentService {
 
   async init(): Promise<void> {
     await this.getSnapshot();
+    this.startRevalidateTimer();
     await this.startListener();
   }
 
@@ -132,6 +139,10 @@ export class ContentService {
 
   async close(): Promise<void> {
     this.closed = true;
+    if (this.revalidateTimer) {
+      clearInterval(this.revalidateTimer);
+      this.revalidateTimer = null;
+    }
     if (this.listenerReconnectTimer) {
       clearTimeout(this.listenerReconnectTimer);
       this.listenerReconnectTimer = null;
@@ -221,7 +232,7 @@ export class ContentService {
 
       connected.on('notification', (message) => {
         if (message.channel !== CONTENT_CHANNEL) return;
-        void this.refreshFromNotification();
+        void this.refreshFromDatabase('notify');
       });
       connected.on('error', (error) => {
         if (this.listenerClient !== connected) return;
@@ -237,6 +248,8 @@ export class ContentService {
       });
 
       await connected.query(`LISTEN ${CONTENT_CHANNEL}`);
+      // Ao (re)conectar, busca a revisão atual para não perder NOTIFYs do intervalo.
+      await this.refreshFromDatabase('reconnect');
     } catch (error) {
       if (client && this.listenerClient === client) {
         this.listenerClient = null;
@@ -274,7 +287,21 @@ export class ContentService {
     this.listenerReconnectTimer.unref?.();
   }
 
-  private async refreshFromNotification(): Promise<void> {
+  private startRevalidateTimer(): void {
+    if (this.revalidateTimer || this.closed) return;
+    this.revalidateTimer = setInterval(() => {
+      if (this.closed || this.revalidateRunning) return;
+      this.revalidateRunning = true;
+      void this.refreshFromDatabase('poll').finally(() => {
+        this.revalidateRunning = false;
+      });
+    }, CACHE_REVALIDATE_INTERVAL_MS);
+    this.revalidateTimer.unref?.();
+  }
+
+  private async refreshFromDatabase(
+    source: 'notify' | 'reconnect' | 'poll',
+  ): Promise<void> {
     try {
       const result = await this.pool.query<ContentRow>(
         'SELECT content, revision, updated_at FROM site_content WHERE id = 1',
@@ -285,11 +312,15 @@ export class ContentService {
       this.cache = snapshot;
       this.emit(snapshot);
     } catch (error) {
-      this.logger.warn(
-        `[content] falha ao recarregar após NOTIFY: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
+      // Falhas do poll periódico são silenciosas para não poluir logs em queda do banco;
+      // notify/reconnect registram o aviso.
+      if (source !== 'poll') {
+        this.logger.warn(
+          `[content] falha ao revalidar cache (${source}): ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
     }
   }
 }

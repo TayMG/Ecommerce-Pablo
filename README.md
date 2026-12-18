@@ -64,7 +64,7 @@ Acesse `http://127.0.0.1:5173/admin` em desenvolvimento (ou `http://127.0.0.1:30
 - **Rodapé:** títulos das colunas, atendimento, direitos autorais e selos de pagamento.
 - **Segurança e backup:** trocar a senha (mínimo de 12 caracteres, combinando letras e números; invalida todas as sessões antigas e emite uma nova sessão para o dispositivo atual), exportar/importar o conteúdo em JSON e restaurar o conteúdo padrão.
 
-> **Sincronização:** ao clicar em salvar, o painel envia o conteúdo completo para `PUT /api/admin/content` com controle de revisão (concorrência otimista). Outra sessão que tenha salvo antes gera um novo envio automático sobre a revisão mais recente; falhas de rede ou validação aparecem em um aviso no topo do painel com opção de tentar novamente. O site público recebe a atualização por SSE e também revalida o conteúdo periodicamente (ETag/304).
+> **Sincronização:** ao clicar em salvar, o painel envia o conteúdo completo para `PUT /api/admin/content` com controle de revisão (concorrência otimista). Outra sessão que tenha salvo antes gera um novo envio automático sobre a revisão mais recente; falhas de rede ou validação aparecem em um aviso no topo do painel com opção de tentar novamente. O site público recebe a atualização por SSE e também revalida o conteúdo periodicamente (ETag/304). No servidor, cada instância recarrega o cache ao reconectar o `LISTEN` e a cada 15 segundos como rede de segurança contra notificações perdidas.
 
 ### API HTTP
 
@@ -126,10 +126,11 @@ npm run build        # gera o seed, valida tipos, builda o front (dist/) e compi
 npm start            # inicia a API em http://HOST:PORT servindo também o dist/
 ```
 
-- Variáveis principais no arquivo de ambiente seguro (Área de Trabalho, `~/Desktop/.env` / `%OneDrive%\Desktop\.env`, ou `OBRAVIVA_ENV_FILE`): `DATABASE_URL`, `PORT`, `HOST`, `PG_POOL_MAX`, `ADMIN_USERNAME`, `ADMIN_INITIAL_PASSWORD` (só vale na criação do admin; use uma senha forte), `SESSION_TTL_HOURS`, `COOKIE_SECURE=true` (com HTTPS), `TRUST_PROXY=true` (atrás de proxy reverso), `CORS_ORIGINS` (somente se o front ficar em outro domínio), `LOG_LEVEL` e `NODE_ENV=production`. O Docker Compose usa `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` e `POSTGRES_PORT` do mesmo arquivo.
-- A API deve rodar atrás de HTTPS (Nginx, Caddy, Traefik ou load balancer) com `COOKIE_SECURE=true`. Para escalar horizontalmente, várias instâncias da API podem usar o mesmo PostgreSQL: o cache do conteúdo é invalidado por `LISTEN/NOTIFY` e cada instância aceita conexões SSE.
+- Variáveis principais no arquivo de ambiente seguro (Área de Trabalho, `~/Desktop/.env` / `%OneDrive%\Desktop\.env`, ou `OBRAVIVA_ENV_FILE`): `DATABASE_URL`, `PORT`, `HOST`, `PG_POOL_MAX`, `PG_STATEMENT_TIMEOUT_MS`, `PG_QUERY_TIMEOUT_MS`, `ADMIN_USERNAME`, `ADMIN_INITIAL_PASSWORD` (só vale na criação do admin; use uma senha forte), `SESSION_TTL_HOURS`, `COOKIE_SECURE=true` (com HTTPS), `TRUST_PROXY=true` (atrás de proxy reverso), `CORS_ORIGINS` (somente se o front ficar em outro domínio), `LOG_LEVEL` e `NODE_ENV=production`. O Docker Compose usa `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` e `POSTGRES_PORT` do mesmo arquivo.
+- A API deve rodar atrás de HTTPS (Nginx, Caddy, Traefik ou load balancer, de preferência com HTTP/2 habilitado) com `COOKIE_SECURE=true`. Para escalar horizontalmente, várias instâncias da API podem usar o mesmo PostgreSQL: o cache do conteúdo é invalidado por `LISTEN/NOTIFY` e cada instância aceita conexões SSE.
+- Para alta disponibilidade, rode a API com um gerenciador de processos que reinicie em falha (systemd, PM2 ou container com `restart: unless-stopped`) e use `GET /api/health` como healthcheck do proxy/balanceador. O navegador fecha o SSE ao sair da página (inclusive ao entrar no bfcache) e reconecta em `pageshow`; manter o proxy com HTTP/2 evita o limite de 6 conexões HTTP/1.1 por origem quando há várias abas abertas com SSE.
 - Em produção, restrinja a leitura do arquivo de ambiente ao usuário do serviço, não o inclua em imagens/backups do repositório e troque a senha inicial do admin no primeiro acesso.
-- Ajuste do pool: `PG_POOL_MAX` por instância (padrão 20). O `postgres` do compose já sobe com `max_connections=200`, `shared_buffers=256MB` e `wal_compression=on`.
+- Ajuste do pool: `PG_POOL_MAX` por instância (padrão 20). O `postgres` do compose já sobe com `max_connections=200`, `shared_buffers=256MB` e `wal_compression=on`. Queries têm `statement_timeout` no servidor (`PG_STATEMENT_TIMEOUT_MS`, padrão 15000 ms), `query_timeout` no cliente (`PG_QUERY_TIMEOUT_MS`, padrão 20000 ms) e limite de 30 s para transações ociosas. Para muitas instâncias da API, dimensione `PG_POOL_MAX` ou use um pooler (PgBouncer) para não esgotar `max_connections`.
 
 ### Scripts
 
@@ -149,7 +150,7 @@ npm start            # inicia a API em http://HOST:PORT servindo também o dist/
 
 Copie `.env.example` para a Área de Trabalho (`~/Desktop/.env`; no Windows com OneDrive, `%OneDrive%\Desktop\.env`) — fora do repositório — ou para o caminho indicado por `OBRAVIVA_ENV_FILE`, e preencha com segredos reais. O `.env.example` contém apenas placeholders e pode ser versionado. O `docker-compose.yml` exige `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` e usa `POSTGRES_PORT` (5433 por padrão, para não conflitar com um PostgreSQL já existente na 5432) — não há mais usuário/senha padrão embutidos. O Postgres fica exposto somente em `127.0.0.1`.
 
-Variáveis aceitas: `NODE_ENV`, `PORT`, `HOST`, `LOG_LEVEL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `DATABASE_URL`, `PG_POOL_MAX`, `ADMIN_USERNAME`, `ADMIN_INITIAL_PASSWORD`, `SESSION_TTL_HOURS`, `COOKIE_SECURE`, `TRUST_PROXY`, `CORS_ORIGINS` e `OBRAVIVA_ENV_FILE`. A API valida tudo com Zod na inicialização e não sobe com configuração inválida.
+Variáveis aceitas: `NODE_ENV`, `PORT`, `HOST`, `LOG_LEVEL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `DATABASE_URL`, `PG_POOL_MAX`, `PG_STATEMENT_TIMEOUT_MS`, `PG_QUERY_TIMEOUT_MS`, `ADMIN_USERNAME`, `ADMIN_INITIAL_PASSWORD`, `SESSION_TTL_HOURS`, `COOKIE_SECURE`, `TRUST_PROXY`, `CORS_ORIGINS` e `OBRAVIVA_ENV_FILE`. A API valida tudo com Zod na inicialização e não sobe com configuração inválida.
 
 ## Estrutura
 

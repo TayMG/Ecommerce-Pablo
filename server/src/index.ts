@@ -57,6 +57,16 @@ async function main(): Promise<void> {
 
   process.on('SIGINT', () => void shutdown('SIGINT'));
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('unhandledRejection', (reason) => {
+    const message =
+      reason instanceof Error ? reason.stack ?? reason.message : String(reason);
+    log.error(`[api] promise rejeitada sem tratamento: ${message}`);
+    void shutdown('unhandledRejection', 1);
+  });
+  process.on('uncaughtException', (error) => {
+    log.error(`[api] exceção não tratada: ${error.stack ?? error.message}`);
+    void shutdown('uncaughtException', 1);
+  });
 
   try {
     // 1) Banco disponível

@@ -416,7 +416,10 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
 
-    const source = new EventSource(CONTENT_EVENTS_ENDPOINT);
+    let source: EventSource | null = null;
+    let stopped = false;
+    let suspended = false;
+
     const handleContent = (event: MessageEvent<string>) => {
       try {
         const snapshot: unknown = JSON.parse(event.data);
@@ -430,18 +433,51 @@ export function SiteProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    source.addEventListener('content', handleContent as EventListener);
-    source.onopen = () => {
-      // Ao (re)conectar, garante que estamos na revisão mais recente.
-      void refreshFromServer().catch(() => undefined);
-    };
-    source.onerror = () => {
-      // O EventSource reconecta sozinho; a atualização periódica cobre o intervalo.
+    const connect = () => {
+      if (stopped || source) return;
+      const next = new EventSource(CONTENT_EVENTS_ENDPOINT);
+      source = next;
+      next.addEventListener('content', handleContent as EventListener);
+      next.onopen = () => {
+        // Ao (re)conectar, garante que estamos na revisão mais recente.
+        void refreshFromServer().catch(() => undefined);
+      };
+      next.onerror = () => {
+        // O EventSource reconecta sozinho; a atualização periódica cobre o intervalo.
+      };
     };
 
-    return () => {
+    const disconnect = () => {
+      if (!source) return;
       source.removeEventListener('content', handleContent as EventListener);
       source.close();
+      source = null;
+    };
+
+    const handlePageHide = () => {
+      // Fecha o SSE antes de a página ser congelada no bfcache ou navegar:
+      // conexões antigas esquecidas esgotam o limite de conexões do navegador
+      // por origem e fariam os próximos envios travarem.
+      suspended = true;
+      disconnect();
+    };
+
+    const handlePageShow = () => {
+      if (stopped || !suspended) return;
+      suspended = false;
+      connect();
+      void refreshFromServer().catch(() => undefined);
+    };
+
+    connect();
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      stopped = true;
+      disconnect();
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
     };
   }, [adoptSnapshot, pendingOrSaving, refreshFromServer]);
 

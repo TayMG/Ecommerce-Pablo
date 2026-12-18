@@ -11,6 +11,8 @@ export interface AppConfig {
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
   databaseUrl: string;
   pgPoolMax: number;
+  pgStatementTimeoutMs: number;
+  pgQueryTimeoutMs: number;
   adminUsername: string;
   adminInitialPassword?: string;
   sessionTtlHours: number;
@@ -48,6 +50,18 @@ const envSchema = z.object({
       'DATABASE_URL é obrigatória. Configure o arquivo .env da Área de Trabalho (ou defina OBRAVIVA_ENV_FILE).',
     ),
   PG_POOL_MAX: z.coerce.number().int().min(1).max(100).default(20),
+  PG_STATEMENT_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1_000)
+    .max(120_000)
+    .default(15_000),
+  PG_QUERY_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1_000)
+    .max(180_000)
+    .default(20_000),
   ADMIN_USERNAME: z.string().trim().min(1).max(60).default('admin'),
   ADMIN_INITIAL_PASSWORD: z
     .string()
@@ -88,6 +102,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     logLevel: data.LOG_LEVEL,
     databaseUrl: data.DATABASE_URL,
     pgPoolMax: data.PG_POOL_MAX,
+    pgStatementTimeoutMs: data.PG_STATEMENT_TIMEOUT_MS,
+    pgQueryTimeoutMs: data.PG_QUERY_TIMEOUT_MS,
     adminUsername: data.ADMIN_USERNAME,
     adminInitialPassword: data.ADMIN_INITIAL_PASSWORD,
     sessionTtlHours: data.SESSION_TTL_HOURS,
