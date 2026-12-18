@@ -1,0 +1,39 @@
+.breadcrumbs {
+  color: var(--color-muted);
+  font-size: 0.69rem;
+  font-weight: 500;
+}
+
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.breadcrumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.breadcrumbs a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-muted);
+  transition: color var(--transition);
+}
+
+.breadcrumbs a:hover {
+  color: var(--color-forest);
+}
+
+.chevron {
+  flex: 0 0 auto;
+  color: #b2b7b3;
+}
+
+.breadcrumbs span {
+  color: var(--color-text);
+  font-weight: 600;
+}

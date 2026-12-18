@@ -1,0 +1,76 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-forest);
+  line-height: 1;
+}
+
+.mark {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+}
+
+.word {
+  display: flex;
+  align-items: baseline;
+  letter-spacing: -0.07em;
+  white-space: nowrap;
+}
+
+.obra {
+  font-size: 1.57rem;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.viva {
+  margin-left: 2px;
+  color: var(--color-forest);
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.045em;
+}
+
+.inverted {
+  color: var(--color-cream);
+}
+
+.inverted .obra {
+  color: var(--color-white);
+}
+
+.inverted .viva {
+  color: var(--color-sage);
+}
+
+.compact .mark {
+  width: 34px;
+  height: 34px;
+}
+
+.compact .obra {
+  font-size: 1.38rem;
+}
+
+.compact .viva {
+  font-size: 1.55rem;
+}
+
+@media (max-width: 480px) {
+  .mark {
+    width: 34px;
+    height: 34px;
+  }
+
+  .obra {
+    font-size: 1.4rem;
+  }
+
+  .viva {
+    font-size: 1.56rem;
+  }
+}

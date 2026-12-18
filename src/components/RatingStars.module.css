@@ -1,0 +1,37 @@
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-star);
+  min-width: 0;
+}
+
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.empty {
+  color: #d9d9d0;
+}
+
+.value {
+  color: var(--color-text);
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.reviews {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.medium {
+  gap: 8px;
+}
+
+.medium .value {
+  font-size: 0.84rem;
+}

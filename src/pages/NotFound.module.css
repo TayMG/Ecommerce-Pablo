@@ -1,0 +1,15 @@
+.page {
+  padding-top: 22px;
+  padding-bottom: 84px;
+}
+
+.content {
+  margin-top: 27px;
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding-top: 16px;
+    padding-bottom: 56px;
+  }
+}

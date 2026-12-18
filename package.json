@@ -1,0 +1,47 @@
+{
+  "name": "obra-viva",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "ObraViva - e-commerce de materiais de construção",
+  "scripts": {
+    "dev": "npm run db:up && concurrently -k -n API,WEB -c green,cyan \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch --clear-screen=false server/src/index.ts",
+    "dev:web": "vite",
+    "build": "npm run seed:generate && tsc --noEmit && vite build && tsc -p server/tsconfig.json",
+    "start": "node server/dist/index.js",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json --noEmit",
+    "seed:generate": "tsx server/scripts/generate-seed.ts",
+    "db:up": "node server/scripts/db.mjs up",
+    "db:down": "node server/scripts/db.mjs down"
+  },
+  "dependencies": {
+    "@fastify/compress": "^9.4.2",
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/rate-limit": "^11.3.0",
+    "@fastify/static": "^11.0.0",
+    "dotenv": "^18.0.10",
+    "fastify": "^5.12.10",
+    "lucide-react": "^0.468.0",
+    "pg": "^8.23.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^10.1.0",
+    "pino-pretty": "^13.2.0",
+    "tsx": "^4.23.16",
+    "typescript": "~5.6.2",
+    "vite": "^5.4.11"
+  }
+}

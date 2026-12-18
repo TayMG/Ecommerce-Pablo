@@ -1,0 +1,266 @@
+.footer {
+  background: var(--color-forest-deep);
+  color: #d7e1da;
+}
+
+.top {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.75fr);
+  gap: 72px;
+  padding-top: 65px;
+  padding-bottom: 46px;
+}
+
+.brandColumn {
+  max-width: 330px;
+}
+
+.brandDescription {
+  margin-top: 21px;
+  color: #aec2b6;
+  font-size: 0.79rem;
+  line-height: 1.7;
+}
+
+.contactList {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 22px;
+}
+
+.contactList span,
+.contactList a {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: #b6c9bd;
+  font-size: 0.69rem;
+  line-height: 1.45;
+  transition: color var(--transition);
+}
+
+.contactList a:hover {
+  color: var(--color-white);
+}
+
+.contactList svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: #83a292;
+}
+
+.socials {
+  display: flex;
+  gap: 7px;
+  margin-top: 22px;
+}
+
+.socials button,
+.socials a {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(234, 242, 236, 0.18);
+  border-radius: 50%;
+  background: transparent;
+  color: #d7e1da;
+  transition:
+    background-color var(--transition),
+    border-color var(--transition),
+    color var(--transition);
+}
+
+.socials button:hover,
+.socials a:hover {
+  border-color: var(--color-sage);
+  background: var(--color-sage);
+  color: var(--color-forest);
+}
+
+.linksArea {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+}
+
+.linksGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 34px;
+}
+
+.linkColumn {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.linkColumn h3 {
+  margin-bottom: 7px;
+  color: var(--color-white);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.linkColumn a,
+.linkColumn button {
+  padding: 0;
+  background: transparent;
+  color: #aebfb4;
+  font-size: 0.73rem;
+  font-weight: 500;
+  line-height: 1.6;
+  text-align: left;
+  transition: color var(--transition);
+}
+
+.linkColumn a:hover,
+.linkColumn button:hover {
+  color: var(--color-white);
+}
+
+.serviceNote {
+  display: flex;
+  max-width: 430px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid rgba(234, 242, 236, 0.13);
+  border-radius: 12px;
+}
+
+.serviceIcon {
+  display: grid;
+  width: 33px;
+  height: 33px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(234, 242, 236, 0.09);
+  color: #c9dacd;
+}
+
+.serviceNote strong {
+  display: block;
+  color: var(--color-white);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.serviceNote p {
+  margin-top: 2px;
+  color: #9fb4a7;
+  font-size: 0.64rem;
+  line-height: 1.45;
+}
+
+.bottom {
+  border-top: 1px solid rgba(234, 242, 236, 0.12);
+}
+
+.bottomContent {
+  display: flex;
+  min-height: 70px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+}
+
+.bottomContent > p {
+  color: #8fa497;
+  font-size: 0.62rem;
+  line-height: 1.5;
+}
+
+.legalLinks {
+  display: flex;
+  gap: 17px;
+}
+
+.legalLinks button {
+  padding: 0;
+  background: transparent;
+  color: #9fb4a7;
+  font-size: 0.62rem;
+  transition: color var(--transition);
+}
+
+.legalLinks button:hover {
+  color: var(--color-white);
+}
+
+.payments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
+}
+
+.payments span {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  padding: 0 7px;
+  border: 1px solid rgba(234, 242, 236, 0.13);
+  border-radius: 4px;
+  color: #a8bbae;
+  font-size: 0.54rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+@media (max-width: 960px) {
+  .top {
+    grid-template-columns: 1fr;
+    gap: 40px;
+    padding-top: 48px;
+  }
+
+  .brandColumn {
+    max-width: 480px;
+  }
+
+  .bottomContent {
+    flex-wrap: wrap;
+    padding-top: 18px;
+    padding-bottom: 18px;
+  }
+}
+
+@media (max-width: 600px) {
+  .top {
+    gap: 35px;
+    padding-top: 40px;
+    padding-bottom: 34px;
+  }
+
+  .linksGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 20px;
+  }
+
+  .linksArea {
+    gap: 27px;
+  }
+
+  .serviceNote {
+    max-width: 100%;
+  }
+
+  .bottomContent {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 13px;
+    padding-top: 20px;
+    padding-bottom: 22px;
+  }
+
+  .payments {
+    justify-content: flex-start;
+  }
+}
