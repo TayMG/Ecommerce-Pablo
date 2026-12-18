@@ -157,6 +157,37 @@ Alternativas incluídas no repositório:
 - `deploy/nginx/obraviva.conf`: Nginx com HTTPS/HTTP-2 e SSE sem buffer (se preferir Nginx ao Caddy).
 - `deploy/systemd/obraviva-api.service`: API no host via systemd, com PostgreSQL em Docker (`docker-compose.yml`).
 
+#### Usar Supabase (PostgreSQL gerenciado)
+
+Dá para trocar o PostgreSQL local pelo Supabase sem mudar código: a aplicação só usa `DATABASE_URL`.
+
+1. Crie um projeto em [supabase.com](https://supabase.com) (região São Paulo se o público for brasileiro).
+2. Em **Project Settings → Database → Connection string**, copie a URI do **Session pooler** (porta `5432`) ou da conexão **Direct**. Evite o **Transaction pooler** (porta `6543`): ele não mantém sessão, então `LISTEN/NOTIFY` e `advisory locks` não funcionam de forma confiável.
+3. No arquivo de ambiente seguro, defina:
+
+```env
+DATABASE_URL_SUPABASE=postgresql://postgres.<ref>:SENHA@aws-0-<regiao>.pooler.supabase.com:5432/postgres?sslmode=require
+PG_POOL_MAX=10
+```
+
+4. Suba a API uma vez para aplicar as migrações e o seed automaticamente:
+
+```bash
+docker compose --env-file ~/Desktop/.env -f docker-compose.supabase.yml up -d --build
+```
+
+Se a API estiver rodando direto no host, basta iniciar com `DATABASE_URL` apontando para o Supabase (`npm start` ou `npm run dev:api`). O `docker-compose.supabase.yml` sobe somente API + Caddy, sem PostgreSQL local.
+
+5. Confira em **Table Editor** as tabelas `site_content`, `admin_users`, `admin_sessions` e `newsletter_subscribers`; depois acesse `/admin` e troque a senha inicial.
+
+Pontos de atenção:
+
+- **SSL é obrigatório:** mantenha `?sslmode=require` na URI.
+- **Plano free do Supabase pausa** o projeto após dias sem uso. Para loja no ar, use o plano Pro e ative os backups/PITR no painel.
+- O pool abre `PG_POOL_MAX` conexões + 1 para o `LISTEN`; `10` é um bom valor para o Supabase.
+- O backup embutido do Supabase fica em **Database → Backups**. O `npm run db:backup` deste repositório faz dump do container local; para o Supabase use o painel ou `pg_dump` apontando para a URI.
+- Se usar o Transaction pooler, o site continua funcionando, mas a invalidação em tempo real cai para a revalidação de 15 s. Para o primeiro deploy (migrações), use Session pooler ou conexão direta.
+
 ### Banco de dados
 
 O schema é intencionalmente enxuto para uma **vitrine**: `site_content` (conteúdo editável), `admin_users`, `admin_sessions` e `newsletter_subscribers`. Não há pedidos, histórico de compras nem dados de clientes — o fechamento e o pagamento acontecem no WhatsApp.
@@ -255,8 +286,9 @@ obra-viva/
 │  ├─ nginx/               # alternativa com Nginx
 │  └─ systemd/             # alternativa sem container para a API
 ├─ Dockerfile
-├─ docker-compose.yml      # desenvolvimento (PostgreSQL em 127.0.0.1:5433)
-├─ docker-compose.prod.yml # produção: PostgreSQL + API + Caddy
+├─ docker-compose.yml          # desenvolvimento (PostgreSQL em 127.0.0.1:5433)
+├─ docker-compose.prod.yml     # produção: PostgreSQL + API + Caddy
+├─ docker-compose.supabase.yml # produção com Supabase (API + Caddy)
 ├─ .env.example
 ├─ index.html
 ├─ package.json

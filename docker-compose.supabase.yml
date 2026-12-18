@@ -1,0 +1,92 @@
+name: obra-viva
+
+# Produção usando PostgreSQL gerenciado (Supabase) em vez do Postgres local.
+#
+# Uso:
+#   docker compose --env-file ~/Desktop/.env -f docker-compose.supabase.yml up -d --build
+#
+# No arquivo de ambiente:
+#   DATABASE_URL_SUPABASE=postgresql://postgres.<ref>:SENHA@aws-0-<regiao>.pooler.supabase.com:5432/postgres?sslmode=require
+#   DOMAIN=seudominio.com.br
+#   ACME_EMAIL=contato@seudominio.com.br
+#   ADMIN_INITIAL_PASSWORD=... (apenas na primeira subida)
+#
+# Use a conexão "Session pooler" (porta 5432) ou a direta do Supabase.
+# Evite o "Transaction pooler" (porta 6543): ele não mantém sessão e
+# LISTEN/NOTIFY + advisory locks não funcionam de forma confiável.
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: obraviva-api:latest
+    container_name: obraviva-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: '3000'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: ${DATABASE_URL_SUPABASE:?defina DATABASE_URL_SUPABASE no arquivo de ambiente}
+      PG_POOL_MAX: ${PG_POOL_MAX:-10}
+      PG_STATEMENT_TIMEOUT_MS: ${PG_STATEMENT_TIMEOUT_MS:-15000}
+      PG_QUERY_TIMEOUT_MS: ${PG_QUERY_TIMEOUT_MS:-20000}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      COOKIE_SECURE: 'true'
+      TRUST_PROXY: 'true'
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    expose:
+      - '3000'
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: obraviva-caddy
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN:?defina DOMAIN no arquivo de ambiente}
+      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no arquivo de ambiente}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+volumes:
+  caddy_data:
+  caddy_config:
