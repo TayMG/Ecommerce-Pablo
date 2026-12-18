@@ -132,6 +132,60 @@ npm start            # inicia a API em http://HOST:PORT servindo também o dist/
 - Em produção, restrinja a leitura do arquivo de ambiente ao usuário do serviço, não o inclua em imagens/backups do repositório e troque a senha inicial do admin no primeiro acesso.
 - Ajuste do pool: `PG_POOL_MAX` por instância (padrão 20). O `postgres` do compose já sobe com `max_connections=200`, `shared_buffers=256MB` e `wal_compression=on`. Queries têm `statement_timeout` no servidor (`PG_STATEMENT_TIMEOUT_MS`, padrão 15000 ms), `query_timeout` no cliente (`PG_QUERY_TIMEOUT_MS`, padrão 20000 ms) e limite de 30 s para transações ociosas. Para muitas instâncias da API, dimensione `PG_POOL_MAX` ou use um pooler (PgBouncer) para não esgotar `max_connections`.
 
+#### Docker (recomendado)
+
+O `Dockerfile` gera uma imagem enxuta (Node 22 Alpine, usuário sem privilégios, healthcheck em `/api/health`) e o `docker-compose.prod.yml` sobe **PostgreSQL + API + Caddy** com HTTPS automático e HTTP/2.
+
+1. Aponte o DNS do domínio (registro `A`/`AAAA`) para o servidor e libere as portas 80 e 443.
+2. No arquivo de ambiente seguro, além das variáveis acima, defina:
+   - `DOMAIN` (ex.: `obraviva.com.br`) e `ACME_EMAIL` (e-mail do Let's Encrypt);
+   - `DATABASE_URL_DOCKER` com host `postgres` (ex.: `postgres://usuario:senha@postgres:5432/banco`);
+   - `COOKIE_SECURE=true` e `TRUST_PROXY=true` (o compose já força esses valores na API).
+3. Suba a stack:
+
+```bash
+docker compose --env-file ~/Desktop/.env -f docker-compose.prod.yml up -d --build
+docker compose --env-file ~/Desktop/.env -f docker-compose.prod.yml ps
+curl -fsS https://SEU_DOMINIO/api/health
+```
+
+4. Acesse `https://SEU_DOMINIO/admin`, entre com o admin inicial e **troque a senha** em “Segurança e backup”.
+
+Para atualizar: `git pull && docker compose --env-file ~/Desktop/.env -f docker-compose.prod.yml up -d --build`. O PostgreSQL não publica porta no host no compose de produção; o volume `obra-viva_obraviva_pgdata` preserva os dados entre atualizações.
+
+Alternativas incluídas no repositório:
+- `deploy/nginx/obraviva.conf`: Nginx com HTTPS/HTTP-2 e SSE sem buffer (se preferir Nginx ao Caddy).
+- `deploy/systemd/obraviva-api.service`: API no host via systemd, com PostgreSQL em Docker (`docker-compose.yml`).
+
+### Banco de dados
+
+O schema é intencionalmente enxuto para uma **vitrine**: `site_content` (conteúdo editável), `admin_users`, `admin_sessions` e `newsletter_subscribers`. Não há pedidos, histórico de compras nem dados de clientes — o fechamento e o pagamento acontecem no WhatsApp.
+
+- **Leituras não vão ao banco a cada visita:** a API mantém o conteúdo em memória e invalida por `LISTEN/NOTIFY`, com revalidação a cada 15 s. O PostgreSQL só é consultado na inicialização, nas escritas do admin e no login.
+- **Escritas do admin** usam concorrência otimista (`revision`); duas abas editando ao mesmo tempo recebem `409` e reenviam sem sobrescrever.
+- **Índices e autovacuum** são ajustados na migração `002_performance.sql` (sessões, newsletter e a linha única de conteúdo).
+- **Timeouts** no servidor e no cliente impedem que uma consulta presa derrube a API; o pool tem limite de transações ociosas.
+- **Backup lógico** com retenção:
+
+```bash
+npm run db:backup                 # gera ~/.obraviva/backups/obraviva-<data>.dump
+OBRAVIVA_BACKUP_KEEP=30 npm run db:backup
+```
+
+Agende no cron (diário, 03:00) e mantenha uma cópia fora do servidor:
+
+```cron
+0 3 * * * cd /opt/obraviva && /usr/bin/npm run db:backup >> /var/log/obraviva-backup.log 2>&1
+```
+
+Restauração (com a API parada):
+
+```bash
+docker exec -i obraviva-postgres pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists < obraviva-AAAA-MM-DD.dump
+```
+
+Para um e-commerce de vitrine, uma instância da API já atende milhares de visitas/dia com folga; o gargalo real seria o proxy/HTTPS, não o banco. Se o tráfego crescer muito, escale horizontalmente a API (o cache é invalidado por `NOTIFY` entre instâncias) e mantenha o PostgreSQL com uma única instância + backups.
+
 ### Scripts
 
 | Script | Descrição |
@@ -140,6 +194,7 @@ npm start            # inicia a API em http://HOST:PORT servindo também o dist/
 | `npm run dev:api` | Sobe apenas a API com recarga automática |
 | `npm run dev:web` | Sobe apenas o Vite |
 | `npm run db:up` / `npm run db:down` | Sobe/derruba o PostgreSQL do Docker Compose |
+| `npm run db:backup` | Gera backup compactado do PostgreSQL (retenção configurável) |
 | `npm run build` | Valida tipos, gera o build do front-end e compila a API |
 | `npm start` | Inicia a API compilada (`server/dist/index.js`) servindo o `dist/` |
 | `npm run preview` | Pré-visualiza o build de produção com o proxy para a API |
@@ -160,10 +215,12 @@ obra-viva/
 │  └─ favicon.svg
 ├─ server/
 │  ├─ migrations/
-│  │  └─ 001_initial.sql    # admin_users, admin_sessions, site_content, newsletter_subscribers
+│  │  ├─ 001_initial.sql    # admin_users, admin_sessions, site_content, newsletter_subscribers
+│  │  └─ 002_performance.sql # índices, autovacuum e estatísticas
 │  ├─ scripts/
 │  │  ├─ generate-seed.ts   # gera o seed a partir do conteúdo padrão do front
-│  │  └─ db.mjs             # docker compose usando o .env externo seguro
+│  │  ├─ db.mjs             # docker compose usando o .env externo seguro
+│  │  └─ backup.mjs         # pg_dump com retenção de backups
 │  ├─ seed/
 │  │  └─ default-content.json
 │  └─ src/
@@ -193,7 +250,13 @@ obra-viva/
 │  ├─ utils/             # Catálogo, WhatsApp, formatação de preço e texto
 │  ├─ App.tsx
 │  └─ main.tsx
-├─ docker-compose.yml
+├─ deploy/
+│  ├─ Caddyfile            # HTTPS automático + HTTP/2 (produção)
+│  ├─ nginx/               # alternativa com Nginx
+│  └─ systemd/             # alternativa sem container para a API
+├─ Dockerfile
+├─ docker-compose.yml      # desenvolvimento (PostgreSQL em 127.0.0.1:5433)
+├─ docker-compose.prod.yml # produção: PostgreSQL + API + Caddy
 ├─ .env.example
 ├─ index.html
 ├─ package.json

@@ -63,14 +63,20 @@ const envSchema = z.object({
     .max(180_000)
     .default(20_000),
   ADMIN_USERNAME: z.string().trim().min(1).max(60).default('admin'),
-  ADMIN_INITIAL_PASSWORD: z
-    .string()
-    .min(
-      12,
-      'ADMIN_INITIAL_PASSWORD precisa ter ao menos 12 caracteres e ser definida no arquivo de ambiente.',
-    )
-    .max(128)
-    .optional(),
+  ADMIN_INITIAL_PASSWORD: z.preprocess(
+    // Variável vazia (comum em Docker/systemd depois do primeiro acesso)
+    // equivale a não definida: o admin existente continua válido.
+    (value) =>
+      typeof value === 'string' && value.trim() === '' ? undefined : value,
+    z
+      .string()
+      .min(
+        12,
+        'ADMIN_INITIAL_PASSWORD precisa ter ao menos 12 caracteres e ser definida no arquivo de ambiente.',
+      )
+      .max(128)
+      .optional(),
+  ),
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(12),
   COOKIE_SECURE: booleanFromEnv(process.env.NODE_ENV === 'production'),
   TRUST_PROXY: booleanFromEnv(false),

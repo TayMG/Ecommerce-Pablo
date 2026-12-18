@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit && tsc -p server/tsconfig.json --noEmit",
     "seed:generate": "tsx server/scripts/generate-seed.ts",
     "db:up": "node server/scripts/db.mjs up",
-    "db:down": "node server/scripts/db.mjs down"
+    "db:down": "node server/scripts/db.mjs down",
+    "db:backup": "node server/scripts/backup.mjs"
   },
   "dependencies": {
     "@fastify/compress": "^9.4.2",

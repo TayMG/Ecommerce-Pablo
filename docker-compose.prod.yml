@@ -1,0 +1,168 @@
+name: obra-viva
+
+# Stack de produção: PostgreSQL + API + Caddy (HTTPS automático).
+#
+# Uso:
+#   docker compose --env-file ~/Desktop/.env -f docker-compose.prod.yml up -d --build
+#
+# O arquivo de ambiente precisa conter, além das variáveis da aplicação:
+#   DOMAIN=seudominio.com.br
+#   ACME_EMAIL=voce@seudominio.com.br
+#   DATABASE_URL_DOCKER=postgres://usuario:senha@postgres:5432/banco
+#
+# O PostgreSQL NÃO publica porta no host: só a API (na rede interna) acessa.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: obraviva-postgres
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no arquivo de ambiente}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no arquivo de ambiente}
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB no arquivo de ambiente}
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - obraviva_pgdata:/var/lib/postgresql/data
+    shm_size: 256mb
+    stop_grace_period: 60s
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    command:
+      - postgres
+      # Conexões: 20 por instância da API (PG_POOL_MAX) + folga para manutenção.
+      - -c
+      - max_connections=200
+      # Memória (ajuste se o servidor tiver menos de 2 GB de RAM).
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=1024MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      # Disco SSD/NVMe.
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      # WAL e checkpoints previsíveis.
+      - -c
+      - wal_compression=on
+      - -c
+      - synchronous_commit=on
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - max_wal_size=1GB
+      - -c
+      - min_wal_size=256MB
+      # Autovacuum mais atento em tabelas pequenas e movimentadas.
+      - -c
+      - autovacuum_vacuum_cost_delay=10ms
+      - -c
+      - autovacuum_vacuum_cost_limit=1000
+      # Observabilidade sem excesso de ruído.
+      - -c
+      - log_min_duration_statement=1000
+      - -c
+      - log_checkpoints=on
+      - -c
+      - log_lock_waits=on
+      - -c
+      - log_temp_files=0
+      - -c
+      - idle_in_transaction_session_timeout=30000
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: obraviva-api:latest
+    container_name: obraviva-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: '3000'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: ${DATABASE_URL_DOCKER:?defina DATABASE_URL_DOCKER (host postgres:5432) no arquivo de ambiente}
+      PG_POOL_MAX: ${PG_POOL_MAX:-20}
+      PG_STATEMENT_TIMEOUT_MS: ${PG_STATEMENT_TIMEOUT_MS:-15000}
+      PG_QUERY_TIMEOUT_MS: ${PG_QUERY_TIMEOUT_MS:-20000}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      COOKIE_SECURE: 'true'
+      TRUST_PROXY: 'true'
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    expose:
+      - '3000'
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: obraviva-caddy
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN:?defina DOMAIN no arquivo de ambiente}
+      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no arquivo de ambiente}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+volumes:
+  obraviva_pgdata:
+  caddy_data:
+  caddy_config:

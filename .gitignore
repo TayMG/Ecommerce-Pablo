@@ -4,6 +4,9 @@ dist-ssr
 *.local
 .vite
 
+# Backups locais do banco
+backups
+
 # Logs
 logs
 *.log

@@ -1,0 +1,17 @@
+.git
+.gitignore
+.github
+node_modules
+dist
+server/dist
+*.log
+logs
+.env
+.env.*
+!.env.example
+backups
+coverage
+.vscode
+.idea
+*.md
+!README.md

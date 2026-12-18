@@ -1,0 +1,37 @@
+[Unit]
+Description=ObraViva API (Fastify)
+Documentation=https://github.com/TayMG/Ecommerce-Pablo
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=obraviva
+Group=obraviva
+WorkingDirectory=/opt/obraviva
+# Arquivo com as variáveis (DATABASE_URL, ADMIN_*, COOKIE_SECURE=true, ...).
+# Deve ter permissão de leitura apenas para root e para o usuário do serviço.
+EnvironmentFile=/etc/obraviva/obraviva.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/obraviva/server/dist/index.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+KillSignal=SIGTERM
+LimitNOFILE=65535
+
+# Isolamento do processo (a API não escreve em disco).
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

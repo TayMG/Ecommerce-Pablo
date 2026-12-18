@@ -1,0 +1,31 @@
+# Caddy: HTTPS automático (Let's Encrypt) e HTTP/2.
+# O domínio e o e-mail do ACME vêm do arquivo de ambiente usado no compose.
+{
+	email {$ACME_EMAIL}
+	admin off
+}
+
+{$DOMAIN} {
+	# SSE do conteúdo: sem buffer e sem timeout de leitura.
+	@events path /api/content/events
+	reverse_proxy @events api:3000 {
+		flush_interval -1
+	}
+
+	# Todo o restante (site, assets, API) para a mesma instância.
+	reverse_proxy api:3000 {
+		health_uri /api/health
+		health_interval 30s
+		health_timeout 5s
+	}
+
+	# A aplicação já envia os cabeçalhos de segurança via Helmet.
+	header {
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

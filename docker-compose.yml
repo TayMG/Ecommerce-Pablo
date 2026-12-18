@@ -15,6 +15,8 @@ services:
       - '127.0.0.1:${POSTGRES_PORT:-5433}:5432'
     volumes:
       - obraviva_pgdata:/var/lib/postgresql/data
+    shm_size: 256mb
+    stop_grace_period: 60s
     healthcheck:
       test:
         [
@@ -32,11 +34,36 @@ services:
       - -c
       - shared_buffers=256MB
       - -c
-      - effective_cache_size=768MB
+      - effective_cache_size=1024MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
       - -c
       - wal_compression=on
       - -c
       - synchronous_commit=on
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - max_wal_size=1GB
+      - -c
+      - min_wal_size=256MB
+      - -c
+      - autovacuum_vacuum_cost_delay=10ms
+      - -c
+      - autovacuum_vacuum_cost_limit=1000
+      - -c
+      - idle_in_transaction_session_timeout=30000
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
 
 volumes:
   obraviva_pgdata:
