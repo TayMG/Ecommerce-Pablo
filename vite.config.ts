@@ -5,15 +5,21 @@ import dotenv from 'dotenv';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// O arquivo real de ambiente fica fora do repositório (por padrão em
-// ~/.obraviva/env/.env). Nenhum segredo é exposto ao front-end: aqui só
-// lemos a variável opcional VITE_API_PROXY_TARGET (endereço local do proxy).
+// O arquivo real de ambiente fica fora do repositório (por padrão na Área de
+// Trabalho: ~/Desktop/.env ou ~/OneDrive/Desktop/.env). Nenhum segredo é exposto
+// ao front-end: aqui só lemos a variável opcional VITE_API_PROXY_TARGET
+// (endereço local do proxy).
 function loadEnvFile(): void {
   const explicit = process.env.OBRAVIVA_ENV_FILE?.trim();
+  const home = homedir();
+  const oneDrive = process.env.OneDrive?.trim();
   const candidates = explicit
     ? [resolve(explicit)]
     : [
-        join(homedir(), '.obraviva', 'env', '.env'),
+        join(home, 'Desktop', '.env'),
+        ...(oneDrive ? [join(oneDrive, 'Desktop', '.env')] : []),
+        join(home, 'OneDrive', 'Desktop', '.env'),
+        join(home, '.obraviva', 'env', '.env'),
         resolve(process.cwd(), '.env'),
       ];
   const file = candidates.find((candidate) => existsSync(candidate));

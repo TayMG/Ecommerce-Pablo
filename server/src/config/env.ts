@@ -45,7 +45,7 @@ const envSchema = z.object({
     .trim()
     .min(
       1,
-      'DATABASE_URL é obrigatória. Configure o arquivo ~/.obraviva/env/.env (ou defina OBRAVIVA_ENV_FILE).',
+      'DATABASE_URL é obrigatória. Configure o arquivo .env da Área de Trabalho (ou defina OBRAVIVA_ENV_FILE).',
     ),
   PG_POOL_MAX: z.coerce.number().int().min(1).max(100).default(20),
   ADMIN_USERNAME: z.string().trim().min(1).max(60).default('admin'),

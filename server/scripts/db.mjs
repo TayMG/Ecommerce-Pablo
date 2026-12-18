@@ -5,19 +5,23 @@ import { join, resolve } from 'node:path';
 
 /**
  * Sobe/derruba o PostgreSQL sempre usando o arquivo de ambiente seguro
- * (por padrão ~/.obraviva/env/.env), fora do repositório.
+ * fora do repositório (Área de Trabalho, ~/.obraviva/env/.env ou
+ * OBRAVIVA_ENV_FILE).
  */
 function resolveEnvFile() {
   const explicit = process.env.OBRAVIVA_ENV_FILE?.trim();
   if (explicit) return resolve(explicit);
 
-  const homeFile = join(homedir(), '.obraviva', 'env', '.env');
-  if (existsSync(homeFile)) return homeFile;
-
-  const localFile = resolve(process.cwd(), '.env');
-  if (existsSync(localFile)) return localFile;
-
-  return null;
+  const home = homedir();
+  const oneDrive = process.env.OneDrive?.trim();
+  const candidates = [
+    join(home, 'Desktop', '.env'),
+    ...(oneDrive ? [join(oneDrive, 'Desktop', '.env')] : []),
+    join(home, 'OneDrive', 'Desktop', '.env'),
+    join(home, '.obraviva', 'env', '.env'),
+    resolve(process.cwd(), '.env'),
+  ];
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
 
 const commands = {
@@ -35,12 +39,11 @@ if (!command) {
 const envFile = resolveEnvFile();
 if (!envFile || !existsSync(envFile)) {
   console.error(
-    `[db] Arquivo .env não encontrado. Coloque-o em ${join(
+    `[db] Arquivo .env não encontrado. Coloque-o na Área de Trabalho (${join(
       homedir(),
-      '.obraviva',
-      'env',
+      'Desktop',
       '.env',
-    )} ou defina OBRAVIVA_ENV_FILE.`,
+    )}), em ${join(homedir(), '.obraviva', 'env', '.env')} ou defina OBRAVIVA_ENV_FILE.`,
   );
   process.exit(1);
 }

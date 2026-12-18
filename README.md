@@ -52,7 +52,7 @@ Todo o conteúdo do site — incluindo o número do WhatsApp que recebe os pedid
 
 Acesse `http://127.0.0.1:5173/admin` em desenvolvimento (ou `http://127.0.0.1:3000/admin` com o build de produção servido pela API) para gerenciar o site sem mexer em código.
 
-- **Login inicial:** as credenciais iniciais são definidas **somente no arquivo de ambiente seguro** (`~/.obraviva/env/.env`): usuário em `ADMIN_USERNAME` e senha em `ADMIN_INITIAL_PASSWORD` (usada apenas na criação do primeiro admin). O painel avisa para trocar a senha em *Segurança e backup*; nenhuma senha fica escrita no código-fonte, no build ou no repositório.
+- **Login inicial:** as credenciais iniciais são definidas **somente no arquivo de ambiente seguro** (`~/Desktop/.env`; no Windows com OneDrive, `%OneDrive%\Desktop\.env`): usuário em `ADMIN_USERNAME` e senha em `ADMIN_INITIAL_PASSWORD` (usada apenas na criação do primeiro admin). O painel avisa para trocar a senha em *Segurança e backup*; nenhuma senha fica escrita no código-fonte, no build ou no repositório.
 - A sessão é um cookie `HttpOnly` + `SameSite=Strict`; a senha é validada no servidor com hash scrypt forte (`N=65536, r=8, p=1`). Ações administrativas também exigem token CSRF (double-submit) e origem confiável. Após 5 tentativas erradas o acesso é bloqueado por 5 minutos.
 - **Visão geral:** resumo do catálogo, WhatsApp configurado, cupom e atalhos.
 - **Produtos:** cadastrar, editar, duplicar e excluir produtos (nome, preço, oferta, categoria, imagem, descrição, destaques, especificações, selos e mais vendidos).
@@ -88,8 +88,8 @@ Erros seguem o formato `{ "error": { "code": "...", "message": "...", "details"?
 ```bash
 npm install
 # Crie o arquivo de segredos FORA do repositório (nunca commite este arquivo):
-mkdir -p ~/.obraviva/env && cp .env.example ~/.obraviva/env/.env
-# Edite ~/.obraviva/env/.env e defina senhas fortes e únicas.
+cp .env.example ~/Desktop/.env
+# Edite ~/Desktop/.env e defina senhas fortes e únicas.
 npm run dev
 ```
 
@@ -97,13 +97,12 @@ No Windows (PowerShell):
 
 ```powershell
 npm install
-New-Item -ItemType Directory -Force "$env:USERPROFILE\.obraviva\env"
-Copy-Item .env.example "$env:USERPROFILE\.obraviva\env\.env"
-# Edite $env:USERPROFILE\.obraviva\env\.env e defina senhas fortes e únicas.
+Copy-Item .env.example "$([Environment]::GetFolderPath('Desktop'))\.env"
+# Edite o .env da Área de Trabalho (ex.: OneDrive\Desktop\.env) e defina senhas fortes e únicas.
 npm run dev
 ```
 
-> O local padrão do arquivo é `~/.obraviva/env/.env` (`C:\Users\<usuário>\.obraviva\env\.env` no Windows). Para usar outro caminho, defina `OBRAVIVA_ENV_FILE` antes de rodar os scripts. O `.env` da raiz do projeto é apenas fallback para outros desenvolvedores e está no `.gitignore`; no repositório fica somente `.env.example` com placeholders.
+> O local padrão do arquivo é a **Área de Trabalho** (`~/Desktop/.env`; no Windows com OneDrive, `%OneDrive%\Desktop\.env`). Ordem de resolução: `OBRAVIVA_ENV_FILE`, `~/Desktop/.env`, `%OneDrive%\Desktop\.env`, `~/.obraviva/env/.env` (legado) e `.env` na raiz do projeto (fallback para outros desenvolvedores). O `.env` da raiz está no `.gitignore`; no repositório fica somente `.env.example` com placeholders. Ao usar a Área de Trabalho com OneDrive, lembre-se de que o arquivo pode ser sincronizado com a nuvem — se quiser isolamento total, use um caminho fora do OneDrive via `OBRAVIVA_ENV_FILE`.
 
 O que acontece:
 
@@ -127,7 +126,7 @@ npm run build        # gera o seed, valida tipos, builda o front (dist/) e compi
 npm start            # inicia a API em http://HOST:PORT servindo também o dist/
 ```
 
-- Variáveis principais no arquivo de ambiente seguro (`~/.obraviva/env/.env` ou `OBRAVIVA_ENV_FILE`): `DATABASE_URL`, `PORT`, `HOST`, `PG_POOL_MAX`, `ADMIN_USERNAME`, `ADMIN_INITIAL_PASSWORD` (só vale na criação do admin; use uma senha forte), `SESSION_TTL_HOURS`, `COOKIE_SECURE=true` (com HTTPS), `TRUST_PROXY=true` (atrás de proxy reverso), `CORS_ORIGINS` (somente se o front ficar em outro domínio), `LOG_LEVEL` e `NODE_ENV=production`. O Docker Compose usa `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` e `POSTGRES_PORT` do mesmo arquivo.
+- Variáveis principais no arquivo de ambiente seguro (Área de Trabalho, `~/Desktop/.env` / `%OneDrive%\Desktop\.env`, ou `OBRAVIVA_ENV_FILE`): `DATABASE_URL`, `PORT`, `HOST`, `PG_POOL_MAX`, `ADMIN_USERNAME`, `ADMIN_INITIAL_PASSWORD` (só vale na criação do admin; use uma senha forte), `SESSION_TTL_HOURS`, `COOKIE_SECURE=true` (com HTTPS), `TRUST_PROXY=true` (atrás de proxy reverso), `CORS_ORIGINS` (somente se o front ficar em outro domínio), `LOG_LEVEL` e `NODE_ENV=production`. O Docker Compose usa `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` e `POSTGRES_PORT` do mesmo arquivo.
 - A API deve rodar atrás de HTTPS (Nginx, Caddy, Traefik ou load balancer) com `COOKIE_SECURE=true`. Para escalar horizontalmente, várias instâncias da API podem usar o mesmo PostgreSQL: o cache do conteúdo é invalidado por `LISTEN/NOTIFY` e cada instância aceita conexões SSE.
 - Em produção, restrinja a leitura do arquivo de ambiente ao usuário do serviço, não o inclua em imagens/backups do repositório e troque a senha inicial do admin no primeiro acesso.
 - Ajuste do pool: `PG_POOL_MAX` por instância (padrão 20). O `postgres` do compose já sobe com `max_connections=200`, `shared_buffers=256MB` e `wal_compression=on`.
@@ -148,7 +147,7 @@ npm start            # inicia a API em http://HOST:PORT servindo também o dist/
 
 ### Variáveis de ambiente
 
-Copie `.env.example` para `~/.obraviva/env/.env` (fora do repositório) ou para o caminho indicado por `OBRAVIVA_ENV_FILE`, e preencha com segredos reais. O `.env.example` contém apenas placeholders e pode ser versionado. O `docker-compose.yml` exige `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` e usa `POSTGRES_PORT` (5433 por padrão, para não conflitar com um PostgreSQL já existente na 5432) — não há mais usuário/senha padrão embutidos. O Postgres fica exposto somente em `127.0.0.1`.
+Copie `.env.example` para a Área de Trabalho (`~/Desktop/.env`; no Windows com OneDrive, `%OneDrive%\Desktop\.env`) — fora do repositório — ou para o caminho indicado por `OBRAVIVA_ENV_FILE`, e preencha com segredos reais. O `.env.example` contém apenas placeholders e pode ser versionado. O `docker-compose.yml` exige `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` e usa `POSTGRES_PORT` (5433 por padrão, para não conflitar com um PostgreSQL já existente na 5432) — não há mais usuário/senha padrão embutidos. O Postgres fica exposto somente em `127.0.0.1`.
 
 Variáveis aceitas: `NODE_ENV`, `PORT`, `HOST`, `LOG_LEVEL`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT`, `DATABASE_URL`, `PG_POOL_MAX`, `ADMIN_USERNAME`, `ADMIN_INITIAL_PASSWORD`, `SESSION_TTL_HOURS`, `COOKIE_SECURE`, `TRUST_PROXY`, `CORS_ORIGINS` e `OBRAVIVA_ENV_FILE`. A API valida tudo com Zod na inicialização e não sobe com configuração inválida.
 
@@ -169,7 +168,7 @@ obra-viva/
 │  └─ src/
 │     ├─ config/
 │     │  ├─ env.ts          # variáveis de ambiente validadas com zod
-│     │  └─ envFile.ts      # resolve ~/.obraviva/env/.env (ou OBRAVIVA_ENV_FILE)
+│     │  └─ envFile.ts      # resolve o .env da Área de Trabalho (ou OBRAVIVA_ENV_FILE)
 │     ├─ db/                # pool, migrações com advisory lock, seed
 │     ├─ domain/            # schemas de conteúdo, ContentService (cache + LISTEN/NOTIFY), AuthService
 │     ├─ lib/               # senhas (scrypt), tokens, erros, SSE, logger
